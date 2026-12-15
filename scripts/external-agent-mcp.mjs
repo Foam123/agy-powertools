@@ -171,7 +171,7 @@ export const TOOLS = [
   },
   {
     name: 'external_worker_run',
-    description: 'Delegate a local-codebase task to a Direct-API, Native OpenAI Codex, or native Claude Code external subagent (子智能体 (Powertools)). Always pass the absolute project cwd on launch or follow-up. Omit target and reasoningEffort by default to use the user configured Settings; when the user has not enabled model override in Settings, explicit target and reasoningEffort overrides are locked to the user configured settings. For parallel workers, launch each with waitMs: 0 (or async: true) so workers start even when Antigravity dispatches MCP calls serially, then group them with external_wait_workers({ members, until: "all", waitMs: 0 }). When a background call yields wakeArmed: true, stop polling and end your turn now because Antigravity will automatically wake you via <SYSTEM_MESSAGE> when finished; when wakeArmed is false, prefer Antigravity native schedule timer or bounded wait rather than tight polling. Ordinary calls default to a 120s wait (max 150s). Background workers have a 30-minute default execution timeout (max 60 min). Codex defaults to a 15-minute inactivity watchdog, and Claude Code defaults to 90 seconds. Use idleTimeoutMs to override it. Pass sessionId with a new prompt after completion to continue the session with full history. Permissions respect the user configured ceiling.',
+    description: 'Delegate a local-codebase task to a Direct-API, Native OpenAI Codex, or native Claude Code external subagent (子智能体 (Powertools)). Always pass the absolute project cwd on launch or follow-up. Omit target and reasoningEffort by default to use the user configured Settings; when the user has not enabled model override in Settings, explicit target and reasoningEffort overrides are locked to the user configured settings. For parallel workers, launch each with waitMs: 0 (or async: true) so workers start even when Antigravity dispatches MCP calls serially, then group them with external_wait_workers({ members, until: "all", waitMs: 0 }). When a background call yields wakeArmed: true, stop polling and end your turn now because Antigravity will automatically wake you via <SYSTEM_MESSAGE> when finished; when wakeArmed is false, prefer Antigravity native schedule timer or bounded wait rather than tight polling. Ordinary calls default to a 120s wait (max 150s). Background workers default to a 60-minute execution budget and automatically extend in 15-minute slices while actively progressing up to a 4-hour hard ceiling (pass an explicit timeoutMs to enforce a strict deadline). Companion adapters default to a 10-minute inactivity watchdog, Codex defaults to 15 minutes, and Claude Code defaults to 5 minutes. Use idleTimeoutMs to override it. Pass sessionId with a new prompt after completion or timeout to continue the session with full history. Permissions respect the user configured ceiling.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -223,12 +223,16 @@ export const TOOLS = [
         },
         timeoutMs: {
           type: 'integer',
-          description: 'Optional total background worker execution timeout in milliseconds (default 1800000 = 30 min, clamped up to 3600000 = 60 min). Decoupled from per-call waitMs.'
+          description: 'Optional total background worker execution timeout in milliseconds (default 3600000 = 60 min, clamped up to 14400000 = 4 hours). When omitted, active Companion/Codex workers automatically extend in 15-minute slices up to 4 hours while making progress. Decoupled from per-call waitMs.'
         },
         idleTimeoutMs: {
           type: 'integer',
           minimum: 1,
-          description: 'Optional native CLI inactivity timeout in milliseconds. Defaults to 15 minutes for Codex and 90 seconds for Claude Code.'
+          description: 'Optional native CLI / Companion inactivity timeout in milliseconds. Defaults to 10 minutes for Companion adapters, 15 minutes for Codex, and 5 minutes for Claude Code.'
+        },
+        extendWhileActive: {
+          type: 'boolean',
+          description: 'When true, automatically extend execution past timeoutMs in 15-minute slices up to the 4-hour hard ceiling as long as the worker remains active within idleTimeoutMs. Defaults to true when timeoutMs is omitted and false when an explicit timeoutMs is provided.'
         },
         waitMs: {
           type: 'integer',
@@ -1450,6 +1454,7 @@ export function createExternalAgentMcpServer({
       : (typeof service.allocateSessionId === 'function'
         ? service.allocateSessionId(args.target)
         : fallbackAllocateSessionId(args.target));
+    const hasExplicitTimeout = args.timeoutMs !== undefined && args.timeoutMs !== null && args.timeoutMs !== '';
     const workerTimeoutMs = normalizeWorkerTimeoutMs(args.timeoutMs);
     const jobRole = typeof args.role === 'string' && args.role.trim()
       ? args.role.trim().slice(0, 80)
@@ -1546,7 +1551,9 @@ export function createExternalAgentMcpServer({
       ephemeral: args.ephemeral,
       maxSteps: args.maxSteps,
       timeoutMs: workerTimeoutMs,
+      ...(hasExplicitTimeout ? { explicitTimeout: true } : {}),
       ...(args.idleTimeoutMs === undefined ? {} : { idleTimeoutMs: args.idleTimeoutMs }),
+      ...(args.extendWhileActive === undefined ? {} : { extendWhileActive: Boolean(args.extendWhileActive) }),
       onProgress: forwardProgress
     };
 

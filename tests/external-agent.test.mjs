@@ -391,6 +391,9 @@ test('Direct-API worker gates disabled setting, executes parallel read-only tool
       externalCodexEffort: '',
       externalClaudeEffort: '',
       externalCodexServiceTier: '',
+      externalWorkerTimeoutMs: 0,
+      externalWorkerIdleTimeoutMs: 0,
+      externalWorkerExtendWhileActive: true,
       trustedCompanionAdapters: []
     });
 
@@ -2233,7 +2236,7 @@ test('createExternalAgentMcpServer handles timeout decoupling, request cancellat
     assert.equal(seenRunCalls[0].timeoutMs, DEFAULT_WORKER_TIMEOUT_MS);
     assert.equal(seenRunCalls[0].signal, undefined);
 
-    await callTool('external_worker_run', { prompt: 'QUICK_2', timeoutMs: 9_999_999, waitMs: 500 });
+    await callTool('external_worker_run', { prompt: 'QUICK_2', timeoutMs: 99_999_999, waitMs: 500 });
     assert.equal(seenRunCalls[1].timeoutMs, MAX_WORKER_TIMEOUT_MS);
 
     // Start slow job with progressToken 'tok-1' and cancel the MCP request wait early -> worker MUST NOT be aborted
