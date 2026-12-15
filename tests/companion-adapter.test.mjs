@@ -1064,3 +1064,109 @@ if (req.prompt === 'multi-step') {
     tmp.clean();
   }
 });
+
+test('runCompanionAdapterExec supports extendWhileActive, hard cap, and total vs idle timeoutKind', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agy-companion-timeout-'));
+  const makeAdapter = (name, code) => {
+    const entryPath = join(dir, `${name}.mjs`);
+    writeFileSync(entryPath, code, 'utf8');
+    return {
+      id: name,
+      modId: 'agy-powertools-mods-timeout-test',
+      displayName: 'Timeout Test Adapter',
+      entryPath,
+      defaultModel: 'mock/default',
+      capabilities: { streaming: true, resume: true, efforts: ['low', 'high'], permissions: ['read-only'] }
+    };
+  };
+  try {
+    const activeAdapter = makeAdapter('active-ext', `
+      const emit = obj => process.stdout.write(JSON.stringify(obj) + '\\n');
+      for await (const _ of process.stdin) {}
+      emit({ type: 'init', sessionId: 'ac_ext_1', model: 'mock/default' });
+      let n = 0;
+      const iv = setInterval(() => {
+        n += 1;
+        emit({ type: 'phase', phase: 'thinking' });
+        if (n >= 5) {
+          clearInterval(iv);
+          emit({ type: 'done', text: 'extended ok', sessionId: 'ac_ext_1' });
+        }
+      }, 80);
+    `);
+    const seenEvents = [];
+    const okRes = await runCompanionAdapterExec({
+      adapter: activeAdapter,
+      prompt: 'keep going',
+      cwd: dir,
+      permission: 'read-only',
+      permissionCeiling: 'read-only',
+      timeoutMs: 200,
+      idleTimeoutMs: 400,
+      extendWhileActive: true,
+      extensionStepMs: 180,
+      hardMaxTimeoutMs: 2000,
+      onProgress: snap => seenEvents.push(snap.eventType)
+    });
+    assert.equal(okRes.text, 'extended ok');
+    assert.ok(okRes.extensionsCount >= 1);
+    assert.ok(seenEvents.includes('timeout-extended'));
+
+    const endlessAdapter = makeAdapter('endless-ext', `
+      const emit = obj => process.stdout.write(JSON.stringify(obj) + '\\n');
+      for await (const _ of process.stdin) {}
+      emit({ type: 'init', sessionId: 'ac_ext_2', model: 'mock/default' });
+      setInterval(() => emit({ type: 'phase', phase: 'thinking' }), 60);
+    `);
+    await assert.rejects(
+      () => runCompanionAdapterExec({
+        adapter: endlessAdapter,
+        prompt: 'strict limit',
+        cwd: dir,
+        permission: 'read-only',
+        permissionCeiling: 'read-only',
+        timeoutMs: 180,
+        idleTimeoutMs: 1000,
+        extendWhileActive: false
+      }),
+      err => err?.code === 'TIMEOUT' && err?.timeoutKind === 'total'
+    );
+    await assert.rejects(
+      () => runCompanionAdapterExec({
+        adapter: endlessAdapter,
+        prompt: 'hard cap',
+        cwd: dir,
+        permission: 'read-only',
+        permissionCeiling: 'read-only',
+        timeoutMs: 150,
+        idleTimeoutMs: 400,
+        extendWhileActive: true,
+        extensionStepMs: 100,
+        hardMaxTimeoutMs: 380
+      }),
+      err => err?.code === 'TIMEOUT' && err?.timeoutKind === 'total' && err?.extensionsCount >= 1
+    );
+
+    const silentAdapter = makeAdapter('silent-idle', `
+      const emit = obj => process.stdout.write(JSON.stringify(obj) + '\\n');
+      for await (const _ of process.stdin) {}
+      emit({ type: 'init', sessionId: 'ac_idle_1', model: 'mock/default' });
+      setTimeout(() => {}, 10000);
+    `);
+    await assert.rejects(
+      () => runCompanionAdapterExec({
+        adapter: silentAdapter,
+        prompt: 'hang',
+        cwd: dir,
+        permission: 'read-only',
+        permissionCeiling: 'read-only',
+        timeoutMs: 5000,
+        idleTimeoutMs: 220,
+        extendWhileActive: true
+      }),
+      err => err?.code === 'TIMEOUT' && err?.timeoutKind === 'idle'
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -53,7 +53,7 @@ Call these 4 tools directly with `call_mcp_tool`:
 
 ## 4. Zero-Polling Native Reactive Wakeup and Graceful `schedule` Fallback
 
-Antigravity enforces a hard 3-minute (`180s`) deadline per MCP tool call. External workers run decoupled in the background (`timeoutMs` default `1800000` = 30 min, up to `3600000` = 60 min; Codex 15-minute inactivity watchdog; Claude Code 90-second default watchdog; override with `idleTimeoutMs`).
+Antigravity enforces a hard 3-minute (`180s`) deadline per MCP tool call. External workers run decoupled in the background (`timeoutMs` default `3600000` = 60 min, auto-extending in 15-minute slices while actively progressing up to `14400000` = 4 hours; Companion adapters 10-minute inactivity watchdog with 10s thinking heartbeats; Codex 15-minute inactivity watchdog; Claude Code 5-minute default watchdog; override with `idleTimeoutMs` or pass an explicit `timeoutMs` for a strict wall-clock cap). For long reasoning questions that may exceed `150s`, prefer `external_worker_run({ async: true })` over synchronous `external_ask`.
 
 - **Fast tasks (< `waitMs`)**: complete inline in a single call and return `{ ok: true, status: "completed", text, touchedFiles, ... }`.
 - **Native reactive wakeup (`wakeArmed: true`, `wakeMode: "push"`)**:
