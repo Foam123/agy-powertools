@@ -3291,3 +3291,105 @@ test('composer drafts keep list items on separate lines with their markers', () 
   assert.equal(context.__agyNativeAdapter.readComposerDraft(editor).text, 'Fix:\n- login\n- logout\n1. build\n2. test');
   context.__agyNativeAdapter.dispose();
 });
+
+test('agy-supplier-models direct-chat running conversations integrate into runningConversations, cache invalidation, and stopConversation', async () => {
+  const summaries = {
+    'conv-supplier-main': {
+      summary: 'Supplier Direct Chat',
+      status: 1,
+      terminationReason: 2,
+      lastModifiedTime: { seconds: 1000 }
+    },
+    'conv-supplier-archived': {
+      summary: 'Archived Supplier Chat',
+      status: 1,
+      annotations: { archived: true },
+      lastModifiedTime: { seconds: 900 }
+    }
+  };
+  let storeListener = null;
+  const reduxStore = {
+    getState: () => ({ trajectorySummaries: { summaries } }),
+    subscribe(fn) { storeListener = fn; return () => { storeListener = null; }; },
+    dispatch() {}
+  };
+  let nativeCancelCalls = 0;
+  const rootEl = {
+    '__reactFiber$root': {
+      tag: 10,
+      type: {},
+      memoizedProps: {
+        value: {
+          store: reduxStore,
+          service: { cancelCascadeInvocation: async () => { nativeCancelCalls++; } }
+        }
+      },
+      return: null
+    }
+  };
+  const listeners = new Map();
+  let supplierRunning = [];
+  const supplierStops = [];
+  const context = vm.createContext({
+    location: { pathname: '/c/conv-other' },
+    document: { querySelector: sel => (String(sel || '').includes('side-question') ? null : rootEl), querySelectorAll: () => [] },
+    addEventListener(type, fn) {
+      if (!listeners.has(type)) listeners.set(type, new Set());
+      listeners.get(type).add(fn);
+    },
+    removeEventListener(type, fn) {
+      listeners.get(type)?.delete(fn);
+    },
+    __agySupplier: {
+      getRunningConversations: () => supplierRunning,
+      stopConversation: cid => {
+        supplierStops.push(cid);
+        return supplierRunning.some(x => x.id === cid);
+      }
+    }
+  });
+  vm.runInContext(readFileSync(new URL('../lib/native-client.js', import.meta.url), 'utf8'), context);
+  const adapter = context.__agyNativeAdapter;
+
+  let notifyCount = 0;
+  const unsub = adapter.subscribeStore(() => { notifyCount++; });
+  assert.equal(adapter.runningConversations().length, 0);
+  const tokenIdle = adapter.sidebarCacheState('running');
+
+  // Supplier starts a direct-chat turn on conv-supplier-main (plus an archived one that should be filtered)
+  supplierRunning = [
+    { id: 'conv-supplier-main', startedAt: 1_750_000_000_000, activeSubagents: 2 },
+    { id: 'conv-supplier-archived', startedAt: 1_750_000_000_000, activeSubagents: 0 }
+  ];
+  for (const fn of listeners.get('agy-supplier:running-change') || []) fn();
+
+  assert.equal(notifyCount, 1);
+  const tokenRunning = adapter.sidebarCacheState('running');
+  assert.notEqual(tokenRunning, tokenIdle, 'sidebarCacheState(running) must invalidate when supplier starts');
+
+  const running = JSON.parse(JSON.stringify(adapter.runningConversations()));
+  assert.equal(running.length, 1);
+  assert.equal(running[0].id, 'conv-supplier-main');
+  assert.equal(running[0].title, 'Supplier Direct Chat');
+  assert.equal(running[0].status, 'running');
+  assert.equal(running[0].activeSubagents, 2);
+  assert.equal(running[0].supplierActive, true);
+  assert.equal(adapter.runningConversationIds().includes('conv-supplier-main'), true);
+  assert.equal(adapter.activeChildStatusMap(['conv-supplier-main'], 'conv-other').get('conv-supplier-main'), 'running');
+
+  // Clicking Stop in sidebar delegates to __agySupplier.stopConversation without failing on idle native backend
+  const stopRes = await adapter.stopConversation('conv-supplier-main');
+  assert.equal(stopRes.ok, true);
+  assert.deepEqual(supplierStops, ['conv-supplier-main']);
+  assert.equal(nativeCancelCalls, 0);
+
+  // Supplier finishes -> immediately leaves runningConversations
+  supplierRunning = [];
+  for (const fn of listeners.get('agy-supplier:running-change') || []) fn();
+  assert.equal(adapter.runningConversations().length, 0);
+  assert.equal(adapter.runningConversationIds().includes('conv-supplier-main'), false);
+
+  unsub?.();
+  adapter.dispose();
+  assert.equal(listeners.get('agy-supplier:running-change')?.size || 0, 0, 'dispose must remove supplier listener');
+});
