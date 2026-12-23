@@ -254,6 +254,7 @@ test('WSL2 hybrid credential vault pairs file active state with isolated Windows
     // Headless Linux without secret-tool reports clear probe failure and error reason
     const headlessVault = createCredentialVault({
       platform: 'linux',
+      home: dir,
       env: {},
       wsl: false,
       runSpawn: () => ({ status: null, error: Object.assign(new Error('spawn secret-tool ENOENT'), { code: 'ENOENT' }) })

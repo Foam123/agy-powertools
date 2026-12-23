@@ -1,5 +1,5 @@
 import { extractJwtEmail, extractStandaloneOAuthEnvelopeMeta } from '../lib/ssh-account.mjs';
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import { runInNewContext } from 'node:vm';
 import { createAccountsStore } from '../lib/accounts.mjs';
@@ -19,7 +19,7 @@ import {
   VAULT_SERVICE,
   buildMacKeychainReadScript,
   buildMacKeychainWriteScript,
-  createCredentialVault,
+  createCredentialVault as createRawCredentialVault,
   clearStandaloneDictationToken,
   deleteSecret,
   extractCredentialEmail,
@@ -32,6 +32,19 @@ import {
   vaultTargetFor,
   writeSecret
 } from '../lib/credential-vault.mjs';
+
+// Isolate tests that omit `home` so restoreToActive/remove never touch the host ~/.gemini/antigravity-unified-session flag.
+const defaultVaultTestHomeRoot = mkdtempSync(join(tmpdir(), 'agy-vault-test-home-'));
+let autoVaultHomeSeq = 0;
+after(() => rmSync(defaultVaultTestHomeRoot, { recursive: true, force: true }));
+function createCredentialVault(opts = {}) {
+  if (opts && Object.prototype.hasOwnProperty.call(opts, 'home') && opts.home !== undefined) {
+    return createRawCredentialVault(opts);
+  }
+  const home = join(defaultVaultTestHomeRoot, `auto-${++autoVaultHomeSeq}`);
+  mkdirSync(home, { recursive: true });
+  return createRawCredentialVault({ ...opts, home });
+}
 
 test('vaultTargetFor validates account IDs and rejects invalid or injection-like names', () => {
   assert.equal(vaultTargetFor('acct-123_ab'), 'agy-powertools:account:acct-123_ab');

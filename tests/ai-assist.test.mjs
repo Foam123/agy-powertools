@@ -6067,6 +6067,13 @@ test('PR #196 end-to-end native-host + real createPromptEnhancer wires native-be
   const portFile = join(dir, 'DevToolsActivePort');
   writeFileSync(portFile, '9334\n/devtools/browser/test\n');
   const origFetch = globalThis.fetch;
+  const savedProxyEnv = {};
+  for (const key of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) {
+    if (key in process.env) {
+      savedProxyEnv[key] = process.env[key];
+      delete process.env[key];
+    }
+  }
   let capturedBody = null;
   let capturedClient = null;
   let stop = null;
@@ -6187,6 +6194,7 @@ test('PR #196 end-to-end native-host + real createPromptEnhancer wires native-be
   } finally {
     await stop?.();
     globalThis.fetch = origFetch;
+    for (const [key, value] of Object.entries(savedProxyEnv)) process.env[key] = value;
     rmSync(dir, { recursive: true, force: true });
   }
 });
