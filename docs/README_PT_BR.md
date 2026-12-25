@@ -318,6 +318,17 @@ As extensões abaixo são mantidas e publicadas de forma independente por autore
 
 ## Registro de alterações
 
+### v2.20.23
+
+**Correções**
+- **quota** Correção das estimativas de cota muito altas ou exibidas como `-` depois que a cota é restaurada no meio do ciclo, como na redefinição de Natal (#862, #865)
+- **quota** Correção das estimativas altas demais quando a cota é descontada com alguns minutos de atraso e era confundida com uso em outro dispositivo (#857)
+- **compatibility** Correção do plugin que não aparecia e informava uma incompatibilidade falsa ao iniciar em computadores mais lentos (#858)
+- **fonts** Correção de um possível travamento ao arrastar a barra de rolagem da lista de fontes (#838)
+- **remote-control** Redução dos travamentos ao carregar mensagens antigas em conversas de outros dispositivos (#845)
+- **progress** Correção da lista de tarefas antiga e inacabada que continuava visível após o fim das respostas seguintes (#864)
+- **sync** Redução do tráfego da pasta de sincronização; históricos grandes são sincronizados com menos frequência (#850)
+
 ### v2.20.22
 
 **Correções**
@@ -334,6 +345,9 @@ As extensões abaixo são mantidas e publicadas de forma independente por autore
 - **install** Corrige falhas de instalação e atualização quando `.gemini` está em uma unidade exFAT (#843)
 - **git** Corrige branches com o mesmo nome de uma tag, que apareciam de forma errada na lista da caixa de entrada e não podiam ser selecionados (PR #834)
 
+<details>
+<summary>v2.20.20 / v2.20.0</summary>
+
 ### v2.20.20
 
 **Correções**
@@ -341,9 +355,6 @@ As extensões abaixo são mantidas e publicadas de forma independente por autore
 - **overview** Correção do painel de visão geral que sumia ao mover a janela entre telas com escalas diferentes (PR #832)
 - **proxy** Correção de proxies somente com senha, que perdiam a senha e não conectavam após reiniciar pelo aplicativo (PR #827)
 - **subagents** Correção da reativação da conversa original quando outra conversa já havia assumido a espera por um subagente externo (#828)
-
-<details>
-<summary>v2.20.19 / v2.20.0</summary>
 
 ### v2.20.19
 

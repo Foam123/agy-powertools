@@ -318,6 +318,17 @@ The extensions below are maintained and published independently by community aut
 
 ## Changelog
 
+### v2.20.23
+
+**Bug Fixes**
+- **quota** Fix quota estimates becoming far too high or showing `-` after quota is restored mid-cycle, such as the Christmas reset (#862, #865)
+- **quota** Fix estimates that were too high when quota is charged a few minutes late, which was mistaken for usage on another device (#857)
+- **compatibility** Fix the plugin not appearing and reporting a false incompatibility after startup on slower computers (#858)
+- **fonts** Fix a possible freeze when dragging the scrollbar of the font list (#838)
+- **remote-control** Reduce loading stalls when reading older messages in conversations on other devices (#845)
+- **progress** Fix an old unfinished task list staying in Task Progress after later turns have ended (#864)
+- **sync** Reduce traffic to the sync folder; large histories now sync less often (#850)
+
 ### v2.20.22
 
 **Bug Fixes**
@@ -334,6 +345,9 @@ The extensions below are maintained and published independently by community aut
 - **install** Fix installs and updates failing when `.gemini` is on an exFAT drive (#843)
 - **git** Fix branches that share a name with a tag being listed incorrectly in the composer and failing to switch (PR #834)
 
+<details>
+<summary>v2.20.20 / v2.20.0</summary>
+
 ### v2.20.20
 
 **Bug Fixes**
@@ -341,9 +355,6 @@ The extensions below are maintained and published independently by community aut
 - **overview** Fix the Overview panel disappearing after the window moves between displays with different scaling (PR #832)
 - **proxy** Fix password-only proxies losing their password and failing to connect after an in-app restart (PR #827)
 - **subagents** Fix the original conversation being woken when another conversation had taken over waiting on an external subagent (#828)
-
-<details>
-<summary>v2.20.19 / v2.20.0</summary>
 
 ### v2.20.19
 

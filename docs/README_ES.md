@@ -318,6 +318,17 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 
 ## Registro de cambios
 
+### v2.20.23
+
+**Correcciones**
+- **quota** Se corrigen las estimaciones de cuota muy infladas o mostradas como `-` tras restaurarse la cuota a mitad de ciclo, como en el reinicio de Navidad (#862, #865)
+- **quota** Se corrigen las estimaciones demasiado altas cuando la cuota se descuenta con unos minutos de retraso y se tomaba por uso de otro dispositivo (#857)
+- **compatibility** Se corrige que el plugin no apareciera y avisara de una incompatibilidad falsa al iniciar en equipos lentos (#858)
+- **fonts** Se corrige un posible bloqueo al arrastrar la barra de desplazamiento de la lista de fuentes (#838)
+- **remote-control** Se reducen los bloqueos al cargar mensajes antiguos en conversaciones de otros dispositivos (#845)
+- **progress** Se corrige que una lista de tareas antigua sin terminar siguiera visible tras acabar los turnos posteriores (#864)
+- **sync** Se reduce el tráfico de la carpeta de sincronización; los historiales grandes se sincronizan con menos frecuencia (#850)
+
 ### v2.20.22
 
 **Correcciones**
@@ -334,6 +345,9 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 - **install** Se corrigen los fallos de instalación y actualización cuando `.gemini` está en una unidad exFAT (#843)
 - **git** Se corrige que las ramas con el mismo nombre que una etiqueta aparecieran mal en la lista del cuadro de entrada y no se pudiera cambiar a ellas (PR #834)
 
+<details>
+<summary>v2.20.20 / v2.20.0</summary>
+
 ### v2.20.20
 
 **Correcciones**
@@ -341,9 +355,6 @@ Las extensiones siguientes son mantenidas y publicadas de forma independiente po
 - **overview** Se corrige la desaparición del panel de resumen al mover la ventana entre pantallas con distinta escala (PR #832)
 - **proxy** Se corrige que los proxies con solo contraseña la perdieran y no conectaran tras reiniciar desde la aplicación (PR #827)
 - **subagents** Se corrige que se reactivara la conversación original cuando otra había asumido la espera de un subagente externo (#828)
-
-<details>
-<summary>v2.20.19 / v2.20.0</summary>
 
 ### v2.20.19
 
